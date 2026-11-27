@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>24k-5033 DSA — Interactive Hash Table Lab</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --panel-alt: #182244;
+      --border: #283566;
+      --text: #eef2ff;
+      --muted: #9aa7d1;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #1b2550 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 56px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 0.94rem; }
+    .badge {
+      font-family: var(--mono); font-size: 0.78rem; padding: 6px 10px;
+      border-radius: 999px; background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.35); color: var(--accent-2);
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .tab-btn {
+      background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { border-color: var(--accent); color: var(--text); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      color: #fff; border-color: transparent;
+    }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; display: none;
+    }
+    .panel.active { display: block; }
+    .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel-alt); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .card h3 { margin: 0 0 12px; font-size: 1rem; color: var(--accent-2); }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0d1329; color: var(--text);
+      font-size: 0.88rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      margin-top: 12px; padding: 9px 14px; border-radius: 8px; border: none;
+      background: var(--accent); color: #fff; font-weight: 600; cursor: pointer;
+      font-size: 0.86rem; width: 100%;
+    }
+    .btn.secondary { background: #263466; }
+    .btn.danger { background: #991b1b; }
+    .btn:hover { filter: brightness(1.1); }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px; margin-bottom: 16px;
+    }
+    .stat {
+      background: #0d1329; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .stat .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-family: var(--mono); font-size: 1.12rem; font-weight: 700; margin-top: 4px; }
+    .bucket-list, .slot-list { display: flex; flex-direction: column; gap: 8px; }
+    .bucket-row, .slot-row {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      background: #0d1329; border: 1px solid var(--border); border-radius: 8px;
+      font-family: var(--mono); font-size: 0.82rem; flex-wrap: wrap;
+    }
+    .idx {
+      min-width: 34px; text-align: center; padding: 3px 6px;
+      border-radius: 6px; background: #1e2952; color: var(--accent-2); font-weight: 700;
+    }
+    .chip {
+      padding: 4px 9px; border-radius: 6px; background: rgba(99, 102, 241, 0.18);
+      border: 1px solid rgba(99, 102, 241, 0.45);
+    }
+    .chip.tombstone {
+      background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.5); color: var(--warn);
+    }
+    .chip.empty { color: var(--muted); background: transparent; border-color: transparent; }
+    .events {
+      margin-top: 12px; font-family: var(--mono); font-size: 0.8rem;
+      color: var(--good); background: #0d1329; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; min-height: 40px;
+    }
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.82rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: var(--accent-2); font-weight: 600; }
+    .bar-wrap { background: #0d1329; border-radius: 6px; height: 10px; overflow: hidden; margin-top: 4px; }
+    .bar { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>24k-5033 DSA — Hash Table &amp; Collision Studio</h1>
+        <p class="subtitle">Interactive Python-backed visualizer for Separate Chaining, Open Addressing (Tombstones), and Collision Benchmarks</p>
+      </div>
+      <span class="badge" id="api-status">Checking Python API...</span>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="ex1">Exercise 1: Customer Lookup (Chaining)</button>
+      <button class="tab-btn" data-tab="ex2">Exercise 2: Inventory Lookup (Open Addressing)</button>
+      <button class="tab-btn" data-tab="ex3">Exercise 3: Collision Benchmark</button>
+    </div>
+
+    <!-- Exercise 1 -->
+    <section class="panel active" id="tab-ex1">
+      <div class="grid">
+        <div class="card">
+          <h3>Customer Controls</h3>
+          <div class="row">
+            <div><label>Customer ID</label><input id="c-id" type="number" value="49" /></div>
+            <div><label>Name</label><input id="c-name" type="text" value="Nadia Shah" /></div>
+          </div>
+          <label>Email</label>
+          <input id="c-email" type="email" value="nadia@example.com" />
+          <div class="row">
+            <button class="btn" id="c-add">Upsert Customer</button>
+            <button class="btn secondary" id="c-reset">Reset Sample</button>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0" />
+          <div class="row">
+            <div><label>Target ID</label><input id="c-target" type="number" value="42" /></div>
+            <div><label>Purchase ($)</label><input id="c-amount" type="number" value="1600" /></div>
+          </div>
+          <div class="row">
+            <button class="btn secondary" id="c-search">Search ID</button>
+            <button class="btn" id="c-purchase">Add Purchase</button>
+          </div>
+          <button class="btn danger" id="c-delete">Delete Target ID</button>
+          <div class="events" id="c-events">Ready.</div>
+        </div>
+        <div class="card">
+          <h3>Bucket Chains &amp; Live Metrics</h3>
+          <div class="stats-grid" id="c-stats"></div>
+          <div class="bucket-list" id="c-buckets"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exercise 2 -->
+    <section class="panel" id="tab-ex2">
+      <div class="grid">
+        <div class="card">
+          <h3>Inventory &amp; Probing Strategy</h3>
+          <label>Probing Strategy</label>
+          <select id="p-strategy">
+            <option value="double_hashing">Double Hashing (Prime + Secondary Prime)</option>
+            <option value="linear">Linear Probing</option>
+            <option value="quadratic">Quadratic Probing (Triangular 2^p)</option>
+          </select>
+          <div class="row">
+            <div><label>SKU</label><input id="p-sku" type="number" value="75" /></div>
+            <div><label>Stock</label><input id="p-stock" type="number" value="18" /></div>
+          </div>
+          <label>Product Name</label>
+          <input id="p-name" type="text" value="NVMe Enclosure" />
+          <div class="row">
+            <button class="btn" id="p-add">Upsert Product</button>
+            <button class="btn secondary" id="p-reset">Reset Sample</button>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0" />
+          <div class="row">
+            <div><label>Target SKU</label><input id="p-target" type="number" value="25" /></div>
+            <div><label>Stock Delta</label><input id="p-delta" type="number" value="-3" /></div>
+          </div>
+          <div class="row">
+            <button class="btn secondary" id="p-search">Lookup SKU</button>
+            <button class="btn" id="p-adjust">Adjust Stock</button>
+          </div>
+          <button class="btn danger" id="p-delete">Discontinue (Tombstone)</button>
+          <div class="events" id="p-events">Ready.</div>
+        </div>
+        <div class="card">
+          <h3>Slot Array &amp; Clustering Telemetry</h3>
+          <div class="stats-grid" id="p-stats"></div>
+          <div class="slot-list" id="p-slots"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exercise 3 -->
+    <section class="panel" id="tab-ex3">
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
+          <div style="min-width:160px"><label>Sample Size (50–2500)</label><input id="b-size" type="number" value="1000" min="50" max="2500" /></div>
+          <div style="min-width:140px"><label>Random Seed</label><input id="b-seed" type="number" value="42" /></div>
+          <div style="min-width:180px"><button class="btn" id="b-run">Run Live Benchmark</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Uniform Random vs Adversarial Stride Benchmark</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Workload</th><th>Strategy</th><th>Cap</th><th>LF</th>
+                <th>Collisions</th><th>Avg Ins</th><th>Avg Hit</th><th>Avg Miss</th>
+                <th>Rehashes</th><th>Time (ms)</th>
+              </tr>
+            </thead>
+            <tbody id="b-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const defaultCustomers = [
+      { customer_id: 21, name: "Ayesha Khan", email: "ayesha@example.com", tier: "Standard", total_spent: 120 },
+      { customer_id: 14, name: "Bilal Ahmed", email: "bilal@example.com", tier: "Silver", total_spent: 620 },
+      { customer_id: 35, name: "Sara Tariq", email: "sara@example.com", tier: "Standard", total_spent: 90 },
+      { customer_id: 28, name: "Usman Ali", email: "usman@example.com", tier: "Gold", total_spent: 1850 },
+      { customer_id: 10, name: "Zainab Raza", email: "zainab@example.com", tier: "Standard", total_spent: 45 },
+      { customer_id: 42, name: "Hoor Munir", email: "hoormunirkhan02@gmail.com", tier: "Gold", total_spent: 2200 },
+    ];
+    let customers = structuredClone(defaultCustomers);
+
+    const defaultProducts = [
+      { sku: 15, name: "USB-C Hub", category: "Accessories", stock: 25, unit_price: 29.99 },
+      { sku: 25, name: "SSD 1TB", category: "Storage", stock: 14, unit_price: 89.5 },
+      { sku: 35, name: "Mechanical Keyboard", category: "Peripherals", stock: 10, unit_price: 74.0 },
+      { sku: 45, name: "27-inch Monitor", category: "Displays", stock: 6, unit_price: 249.0 },
+      { sku: 55, name: "Laptop Stand", category: "Accessories", stock: 30, unit_price: 24.0 },
+      { sku: 65, name: "Webcam 4K", category: "Peripherals", stock: 12, unit_price: 110.0 },
+    ];
+    let products = structuredClone(defaultProducts);
+    let lastEx2Action = { discontinue_sku: 25 };
+
+    async function apiPost(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "API error");
+      return data;
+    }
+
+    function renderStats(elId, pairs) {
+      document.getElementById(elId).innerHTML = pairs
+        .map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`)
+        .join("");
+    }
+
+    async function refreshEx1(extra = {}) {
+      try {
+        const data = await apiPost("/api/exercise1", { customers, move_to_front: true, ...extra });
+        renderStats("c-stats", [
+          ["Size", data.bucket_stats.size],
+          ["Capacity", data.bucket_stats.capacity],
+          ["Load Factor", data.bucket_stats.load_factor],
+          ["Collisions", data.metrics.collisions],
+          ["Rehashes", data.metrics.rehashes],
+          ["Max Chain", data.bucket_stats.max_chain_length],
+        ]);
+        document.getElementById("c-buckets").innerHTML = data.buckets
+          .map((b, i) => {
+            const chips = b.length
+              ? b.map((n) => `<span class="chip">#${n.key} ${n.value.name} (${n.value.tier})</span>`).join("")
+              : `<span class="chip empty">empty</span>`;
+            return `<div class="bucket-row"><span class="idx">${i}</span>${chips}</div>`;
+          })
+          .join("");
+        if (data.events.length) {
+          document.getElementById("c-events").textContent = data.events.join(" | ");
+        }
+      } catch (err) {
+        document.getElementById("c-events").textContent = "Error: " + err.message;
+      }
+    }
+
+    async function refreshEx2(extra = lastEx2Action) {
+      try {
+        const strategy = document.getElementById("p-strategy").value;
+        const data = await apiPost("/api/exercise2", { strategy, products, ...extra });
+        renderStats("p-stats", [
+          ["Size", data.cluster_stats.size],
+          ["Capacity", data.cluster_stats.capacity],
+          ["Tombstones", data.cluster_stats.tombstones],
+          ["Load Factor", data.cluster_stats.load_factor],
+          ["Max Cluster", data.cluster_stats.max_cluster_length],
+          ["Collisions", data.metrics.collisions],
+        ]);
+        document.getElementById("p-slots").innerHTML = data.slots
+          .map((s) => {
+            if (s.state === "empty") return `<div class="slot-row"><span class="idx">${s.index}</span><span class="chip empty">None</span></div>`;
+            if (s.state === "tombstone") return `<div class="slot-row"><span class="idx">${s.index}</span><span class="chip tombstone">&lt;TOMBSTONE&gt;</span></div>`;
+            return `<div class="slot-row"><span class="idx">${s.index}</span><span class="chip">SKU ${s.key}: ${s.entry.name} (qty ${s.entry.stock})</span></div>`;
+          })
+          .join("");
+        if (data.events.length) {
+          document.getElementById("p-events").textContent = data.events.join(" | ");
+        }
+      } catch (err) {
+        document.getElementById("p-events").textContent = "Error: " + err.message;
+      }
+    }
+
+    async function refreshEx3() {
+      const sample_size = Number(document.getElementById("b-size").value || 1000);
+      const seed = Number(document.getElementById("b-seed").value || 42);
+      const data = await apiPost("/api/exercise3", { sample_size, seed });
+      const maxProbe = Math.max(...data.rows.map((r) => r.avg_insert_probes), 1);
+      document.getElementById("b-rows").innerHTML = data.rows
+        .map((r) => {
+          const pct = Math.min(100, Math.round((r.avg_insert_probes / maxProbe) * 100));
+          return `<tr>
+            <td>${r.workload}</td>
+            <td>${r.strategy}<div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div></td>
+            <td>${r.final_capacity}</td>
+            <td>${r.load_factor.toFixed(2)}</td>
+            <td>${r.collisions}</td>
+            <td>${r.avg_insert_probes.toFixed(3)}</td>
+            <td>${r.avg_hit_probes.toFixed(3)}</td>
+            <td>${r.avg_miss_probes.toFixed(3)}</td>
+            <td>${r.rehashes}</td>
+            <td>${r.elapsed_ms.toFixed(2)}</td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn, .panel").forEach((el) => el.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("c-add").onclick = () => {
+      const customer_id = Number(document.getElementById("c-id").value);
+      const name = document.getElementById("c-name").value.trim() || "Customer";
+      const email = document.getElementById("c-email").value.trim();
+      customers = customers.filter((c) => c.customer_id !== customer_id);
+      customers.push({ customer_id, name, email, tier: "Standard", total_spent: 0 });
+      refreshEx1({ search_id: customer_id });
+    };
+    document.getElementById("c-reset").onclick = () => { customers = structuredClone(defaultCustomers); refreshEx1(); };
+    document.getElementById("c-search").onclick = () => refreshEx1({ search_id: Number(document.getElementById("c-target").value) });
+    document.getElementById("c-purchase").onclick = () => refreshEx1({
+      purchase: { customer_id: Number(document.getElementById("c-target").value), amount: Number(document.getElementById("c-amount").value) }
+    });
+    document.getElementById("c-delete").onclick = () => {
+      const did = Number(document.getElementById("c-target").value);
+      refreshEx1({ delete_id: did });
+      customers = customers.filter((c) => c.customer_id !== did);
+    };
+
+    document.getElementById("p-strategy").onchange = () => refreshEx2();
+    document.getElementById("p-add").onclick = () => {
+      const sku = Number(document.getElementById("p-sku").value);
+      const stock = Number(document.getElementById("p-stock").value);
+      const name = document.getElementById("p-name").value.trim() || "Item";
+      products = products.filter((p) => p.sku !== sku);
+      products.push({ sku, name, category: "General", stock, unit_price: 49.0 });
+      lastEx2Action = { lookup_sku: sku };
+      refreshEx2();
+    };
+    document.getElementById("p-reset").onclick = () => {
+      products = structuredClone(defaultProducts);
+      lastEx2Action = { discontinue_sku: 25 };
+      refreshEx2();
+    };
+    document.getElementById("p-search").onclick = () => {
+      lastEx2Action = { lookup_sku: Number(document.getElementById("p-target").value) };
+      refreshEx2();
+    };
+    document.getElementById("p-adjust").onclick = () => {
+      lastEx2Action = { adjust_stock: { sku: Number(document.getElementById("p-target").value), delta: Number(document.getElementById("p-delta").value) } };
+      refreshEx2();
+    };
+    document.getElementById("p-delete").onclick = () => {
+      lastEx2Action = { discontinue_sku: Number(document.getElementById("p-target").value) };
+      refreshEx2();
+    };
+    document.getElementById("b-run").onclick = refreshEx3;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/health");
+        const health = await res.json();
+        document.getElementById("api-status").textContent = health.status === "ok" ? "Python API Online" : "API Error";
+      } catch {
+        document.getElementById("api-status").textContent = "API Offline";
+      }
+      await Promise.all([refreshEx1({ search_id: 28 }), refreshEx2(), refreshEx3()]);
+    })();
+  </script>
+</body>
+</html>
