@@ -19,13 +19,14 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from dsa_hashing import (  # noqa: E402
-    ChainingHashTable,
+    CuckooHashTable,
     Customer,
     CustomerLookupSystem,
     InventoryLookupSystem,
-    OpenAddressingHashTable,
+    LRUCache,
     ProbingStrategy,
     Product,
+    RobinHoodHashTable,
     format_benchmark_report,
     run_collision_benchmark,
 )
@@ -33,21 +34,29 @@ from dsa_hashing.open_addressing import _TombstoneType  # noqa: E402
 
 
 def _handle_exercise1(payload: dict[str, Any]) -> dict[str, Any]:
-    capacity = int(payload.get("initial_capacity", 7))
-    capacity = max(2, min(capacity, 97))
+    capacity = max(2, min(int(payload.get("initial_capacity", 7)), 97))
+    cache_cap = max(1, min(int(payload.get("cache_capacity", 4)), 16))
     move_to_front = bool(payload.get("move_to_front", True))
+
     cms = CustomerLookupSystem(initial_capacity=capacity, move_to_front=move_to_front)
+    lru: LRUCache[int, Customer] = LRUCache(max_size=cache_cap)
 
     for raw in payload.get("customers", []):
-        cms.register_customer(
-            Customer(
-                customer_id=int(raw["customer_id"]),
-                name=str(raw["name"]),
-                email=str(raw.get("email", "")),
-                tier=str(raw.get("tier", "Standard")),
-                total_spent=float(raw.get("total_spent", 0.0)),
-            )
+        cust = Customer(
+            customer_id=int(raw["customer_id"]),
+            name=str(raw["name"]),
+            email=str(raw.get("email", "")),
+            tier=str(raw.get("tier", "Standard")),
+            total_spent=float(raw.get("total_spent", 0.0)),
         )
+        cms.register_customer(cust)
+
+    for cid_raw in payload.get("cache_history", []):
+        cid = int(cid_raw)
+        if lru.get(cid) is None:
+            found = cms.find_customer(cid)
+            if found is not None:
+                lru.put(cid, found)
 
     events: list[str] = []
     purchase = payload.get("purchase")
@@ -55,25 +64,34 @@ def _handle_exercise1(payload: dict[str, Any]) -> dict[str, Any]:
         cid = int(purchase["customer_id"])
         amt = float(purchase["amount"])
         updated = cms.record_purchase(cid, amt)
-        events.append(f"Recorded purchase ${amt:.2f} for #{cid} -> tier {updated.tier}")
+        lru.put(cid, updated)
+        events.append(f"Purchase ${amt:.2f} for #{cid} -> tier {updated.tier} (cached MRU)")
 
     search_result = None
     if payload.get("search_id") is not None:
         sid = int(payload["search_id"])
-        found = cms.find_customer(sid)
-        search_result = asdict(found) if found is not None else None
-        events.append(f"Search #{sid}: {'FOUND' if found else 'NOT FOUND'}")
+        cached = lru.get(sid)
+        if cached is not None:
+            search_result = asdict(cached)
+            events.append(f"Search #{sid}: CACHE HIT (O(1) DLL)")
+        else:
+            found = cms.find_customer(sid)
+            if found is not None:
+                evicted = lru.put(sid, found)
+                search_result = asdict(found)
+                suffix = f" | evicted #{evicted}" if evicted is not None else ""
+                events.append(f"Search #{sid}: BUCKET HIT -> cached{suffix}")
+            else:
+                events.append(f"Search #{sid}: NOT FOUND")
 
     if payload.get("delete_id") is not None:
         did = int(payload["delete_id"])
         removed = cms.remove_customer(did)
-        events.append(f"Delete #{did}: {'DELETED' if removed else 'NOT FOUND'}")
+        lru.invalidate(did)
+        events.append(f"Delete #{did}: {'DELETED & INVALIDATED' if removed else 'NOT FOUND'}")
 
     buckets = [
-        [
-            {"key": node.key, "value": asdict(node.value)}
-            for node in bucket
-        ]
+        [{"key": node.key, "value": asdict(node.value)} for node in bucket]
         for bucket in cms.table._buckets  # noqa: SLF001
     ]
     return {
@@ -82,28 +100,153 @@ def _handle_exercise1(payload: dict[str, Any]) -> dict[str, Any]:
         "bucket_stats": cms.table.bucket_stats(),
         "metrics": asdict(cms.table.metrics),
         "buckets": buckets,
+        "cache_stats": lru.stats(),
+        "cache_order": [{"key": k, "value": asdict(v)} for k, v in lru.order()],
     }
 
 
 def _handle_exercise2(payload: dict[str, Any]) -> dict[str, Any]:
-    strategy_raw = str(payload.get("strategy", ProbingStrategy.DOUBLE_HASHING.value))
-    strategy = ProbingStrategy(strategy_raw)
-    capacity = int(payload.get("initial_capacity", 11))
-    capacity = max(2, min(capacity, 128))
-    inv = InventoryLookupSystem(initial_capacity=capacity, strategy=strategy)
-
-    for raw in payload.get("products", []):
-        inv.add_or_update_product(
-            Product(
-                sku=int(raw["sku"]),
-                name=str(raw["name"]),
-                category=str(raw.get("category", "General")),
-                stock=int(raw.get("stock", 0)),
-                unit_price=float(raw.get("unit_price", 0.0)),
-            )
+    mode = str(payload.get("strategy", ProbingStrategy.DOUBLE_HASHING.value))
+    capacity = max(5, min(int(payload.get("initial_capacity", 11)), 128))
+    products = [
+        Product(
+            sku=int(raw["sku"]),
+            name=str(raw["name"]),
+            category=str(raw.get("category", "General")),
+            stock=int(raw.get("stock", 0)),
+            unit_price=float(raw.get("unit_price", 0.0)),
         )
+        for raw in payload.get("products", [])
+    ]
 
     events: list[str] = []
+    probe_path: list[int] = []
+    lookup_result = None
+
+    if mode == "robin_hood":
+        rh: RobinHoodHashTable[int, Product] = RobinHoodHashTable(initial_capacity=capacity)
+        for item in products:
+            rh.put(item.sku, item)
+
+        if payload.get("discontinue_sku") is not None:
+            dsku = int(payload["discontinue_sku"])
+            removed = rh.delete(dsku)
+            events.append(
+                f"Backward-Shift Delete SKU #{dsku}: {'REMOVED (0 tombstones)' if removed else 'NOT FOUND'}"
+            )
+
+        adjust = payload.get("adjust_stock")
+        if isinstance(adjust, dict) and adjust.get("sku") is not None:
+            asku = int(adjust["sku"])
+            delta = int(adjust["delta"])
+            existing = rh.get(asku)
+            if existing is None:
+                raise KeyError(f"Product SKU {asku} not found")
+            if existing.stock + delta < 0:
+                raise ValueError(f"Insufficient stock for SKU {asku}")
+            updated = Product(existing.sku, existing.name, existing.category, existing.stock + delta, existing.unit_price)
+            rh.put(asku, updated)
+            events.append(f"Adjusted SKU #{asku} by {delta:+d} -> stock {updated.stock}")
+
+        if payload.get("lookup_sku") is not None:
+            lsku = int(payload["lookup_sku"])
+            found, probe_path = rh.trace_get(lsku)
+            lookup_result = asdict(found) if found is not None else None
+            events.append(f"Lookup SKU #{lsku}: {'FOUND' if found else 'NOT FOUND'} (probes={probe_path})")
+
+        slots = [
+            {
+                "index": idx,
+                "state": "occupied" if slot is not None else "empty",
+                "key": slot.key if slot is not None else None,
+                "psl": slot.psl if slot is not None else None,
+                "entry": asdict(slot.value) if slot is not None else None,
+            }
+            for idx, slot in enumerate(rh._slots)  # noqa: SLF001
+        ]
+        stats = {**rh.psl_stats(), "tombstones": 0.0, "max_cluster_length": rh.psl_stats()["max_psl"]}
+        return {
+            "strategy": mode,
+            "events": events,
+            "lookup_result": lookup_result,
+            "probe_path": probe_path,
+            "cluster_stats": stats,
+            "metrics": asdict(rh.metrics),
+            "slots": slots,
+        }
+
+    if mode == "cuckoo":
+        ck: CuckooHashTable[int, Product] = CuckooHashTable(initial_capacity=capacity)
+        for item in products:
+            ck.put(item.sku, item)
+
+        if payload.get("discontinue_sku") is not None:
+            dsku = int(payload["discontinue_sku"])
+            removed = ck.delete(dsku)
+            events.append(f"Cuckoo Delete SKU #{dsku}: {'REMOVED' if removed else 'NOT FOUND'}")
+
+        adjust = payload.get("adjust_stock")
+        if isinstance(adjust, dict) and adjust.get("sku") is not None:
+            asku = int(adjust["sku"])
+            delta = int(adjust["delta"])
+            existing = ck.get(asku)
+            if existing is None:
+                raise KeyError(f"Product SKU {asku} not found")
+            if existing.stock + delta < 0:
+                raise ValueError(f"Insufficient stock for SKU {asku}")
+            updated = Product(existing.sku, existing.name, existing.category, existing.stock + delta, existing.unit_price)
+            ck.put(asku, updated)
+            events.append(f"Adjusted SKU #{asku} by {delta:+d} -> stock {updated.stock}")
+
+        if payload.get("lookup_sku") is not None:
+            lsku = int(payload["lookup_sku"])
+            found, probe_path = ck.trace_get(lsku)
+            lookup_result = asdict(found) if found is not None else None
+            events.append(f"Cuckoo O(1) Lookup SKU #{lsku}: {'FOUND' if found else 'NOT FOUND'} (probes={probe_path})")
+
+        slots = []
+        for idx, slot in enumerate(ck._table1):  # noqa: SLF001
+            slots.append(
+                {
+                    "index": idx,
+                    "table": 1,
+                    "state": "occupied" if slot is not None else "empty",
+                    "key": slot.key if slot is not None else None,
+                    "entry": asdict(slot.value) if slot is not None else None,
+                }
+            )
+        for idx, slot in enumerate(ck._table2):  # noqa: SLF001
+            slots.append(
+                {
+                    "index": ck._table_cap + idx,  # noqa: SLF001
+                    "table": 2,
+                    "state": "occupied" if slot is not None else "empty",
+                    "key": slot.key if slot is not None else None,
+                    "entry": asdict(slot.value) if slot is not None else None,
+                }
+            )
+        stats = {
+            "capacity": float(ck.capacity),
+            "size": float(len(ck)),
+            "tombstones": 0.0,
+            "load_factor": round(ck.load_factor, 4),
+            "max_cluster_length": 2.0,
+        }
+        return {
+            "strategy": mode,
+            "events": events,
+            "lookup_result": lookup_result,
+            "probe_path": probe_path,
+            "cluster_stats": stats,
+            "metrics": asdict(ck.metrics),
+            "slots": slots,
+        }
+
+    strategy = ProbingStrategy(mode)
+    inv = InventoryLookupSystem(initial_capacity=capacity, strategy=strategy)
+    for item in products:
+        inv.add_or_update_product(item)
+
     if payload.get("discontinue_sku") is not None:
         dsku = int(payload["discontinue_sku"])
         removed = inv.discontinue_product(dsku)
@@ -116,12 +259,11 @@ def _handle_exercise2(payload: dict[str, Any]) -> dict[str, Any]:
         updated = inv.adjust_stock(asku, delta)
         events.append(f"Adjusted SKU #{asku} by {delta:+d} -> stock {updated.stock}")
 
-    lookup_result = None
     if payload.get("lookup_sku") is not None:
         lsku = int(payload["lookup_sku"])
-        found = inv.lookup_product(lsku)
+        found, probe_path = inv.table.trace_get(lsku)
         lookup_result = asdict(found) if found is not None else None
-        events.append(f"Lookup SKU #{lsku}: {'FOUND' if found else 'NOT FOUND'}")
+        events.append(f"Lookup SKU #{lsku}: {'FOUND' if found else 'NOT FOUND'} (probes={probe_path})")
 
     slots = []
     for idx, slot in enumerate(inv.table._slots):  # noqa: SLF001
@@ -130,19 +272,13 @@ def _handle_exercise2(payload: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(slot, _TombstoneType):
             slots.append({"index": idx, "state": "tombstone", "entry": None})
         else:
-            slots.append(
-                {
-                    "index": idx,
-                    "state": "occupied",
-                    "key": slot.key,
-                    "entry": asdict(slot.value),
-                }
-            )
+            slots.append({"index": idx, "state": "occupied", "key": slot.key, "entry": asdict(slot.value)})
 
     return {
         "strategy": strategy.value,
         "events": events,
         "lookup_result": lookup_result,
+        "probe_path": probe_path,
         "cluster_stats": inv.table.cluster_stats(),
         "metrics": asdict(inv.table.metrics),
         "slots": slots,
@@ -150,8 +286,7 @@ def _handle_exercise2(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_exercise3(payload: dict[str, Any]) -> dict[str, Any]:
-    sample_size = int(payload.get("sample_size", 500))
-    sample_size = max(50, min(sample_size, 2500))
+    sample_size = max(50, min(int(payload.get("sample_size", 500)), 2500))
     seed = int(payload.get("seed", 42))
     rows = run_collision_benchmark(sample_size=sample_size, seed=seed)
     return {
@@ -166,7 +301,7 @@ def dispatch_api(method: str, path: str, body_bytes: bytes = b"") -> tuple[int, 
     """Pure request router used by both Vercel handler and unit tests."""
     clean_path = urlparse(path).path.rstrip("/")
     if method == "GET" and clean_path == "/api/health":
-        return HTTPStatus.OK, {"status": "ok", "service": "dsa-hashing-api"}
+        return HTTPStatus.OK, {"status": "ok", "service": "dsa-hashing-api-v2"}
 
     if method != "POST":
         return HTTPStatus.METHOD_NOT_ALLOWED, {"error": f"Unsupported method {method} for {clean_path}"}
@@ -233,5 +368,5 @@ class handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     server = HTTPServer(("127.0.0.1", port), handler)
-    print(f"Serving DSA Hashing Web App on http://127.0.0.1:{port}")
+    print(f"Serving DSA Hashing Web App v2 on http://127.0.0.1:{port}")
     server.serve_forever()

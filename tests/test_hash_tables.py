@@ -11,12 +11,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from dsa_hashing import (  # noqa: E402
     ChainingHashTable,
+    CuckooHashTable,
     Customer,
     CustomerLookupSystem,
     InventoryLookupSystem,
+    LRUCache,
     OpenAddressingHashTable,
     ProbingStrategy,
     Product,
+    RobinHoodHashTable,
     format_benchmark_report,
     run_collision_benchmark,
 )
@@ -52,7 +55,7 @@ class TestChainingHashTable(unittest.TestCase):
             self.assertEqual(table.get(i * 7), i)
 
 
-class TestOpenAddressingHashTable(unittest.TestCase):
+class TestOpenAddressingAndAdvanced(unittest.TestCase):
     def test_tombstone_chain_integrity_all_strategies(self) -> None:
         for strategy in (
             ProbingStrategy.LINEAR,
@@ -68,19 +71,57 @@ class TestOpenAddressingHashTable(unittest.TestCase):
                 for key in keys:
                     self.assertTrue(table.put(key, f"val-{key}"))
 
-                # Delete middle keys in the collision chain and verify later keys remain reachable.
                 self.assertTrue(table.delete(keys[1]))
                 self.assertTrue(table.delete(keys[2]))
                 self.assertIsNone(table.get(keys[1]))
                 self.assertEqual(table.get(keys[3]), f"val-{keys[3]}")
                 self.assertEqual(table.get(keys[4]), f"val-{keys[4]}")
-
-                # Re-insert a key that already exists later in the chain: must update, not duplicate.
                 self.assertFalse(table.put(keys[4], "updated-4"))
                 self.assertEqual(table.get(keys[4]), "updated-4")
                 self.assertEqual(len(table), 3)
 
-    def test_differential_against_python_dict(self) -> None:
+    def test_robin_hood_backward_shift_and_no_duplicates(self) -> None:
+        rh: RobinHoodHashTable[int, str] = RobinHoodHashTable(
+            initial_capacity=11, auto_resize=False
+        )
+        keys = [5 + i * 11 for i in range(6)]
+        for k in keys:
+            self.assertTrue(rh.put(k, f"v-{k}"))
+        # Updating an existing key after displacements must not duplicate.
+        self.assertFalse(rh.put(keys[3], "updated-3"))
+        self.assertEqual(len(rh), 6)
+        self.assertEqual(rh.get(keys[3]), "updated-3")
+        self.assertTrue(rh.delete(keys[1]))
+        self.assertTrue(rh.delete(keys[2]))
+        self.assertEqual(len(rh), 4)
+        self.assertEqual(rh.get(keys[3]), "updated-3")
+        self.assertEqual(rh.get(keys[5]), f"v-{keys[5]}")
+
+    def test_cuckoo_o1_lookup_bound_and_resize(self) -> None:
+        ck: CuckooHashTable[int, int] = CuckooHashTable(initial_capacity=7)
+        for i in range(150):
+            self.assertTrue(ck.put(i * 13 + 3, i))
+        self.assertEqual(len(ck), 150)
+        for i in range(150):
+            before = ck.metrics.search_probes
+            val, trace = ck.trace_get(i * 13 + 3)
+            self.assertEqual(val, i)
+            self.assertLessEqual(len(trace), 2)
+            self.assertLessEqual(ck.metrics.search_probes - before, 2)
+
+    def test_lru_cache_eviction_and_promotion(self) -> None:
+        cache: LRUCache[int, str] = LRUCache(max_size=3)
+        self.assertIsNone(cache.put(1, "A"))
+        self.assertIsNone(cache.put(2, "B"))
+        self.assertIsNone(cache.put(3, "C"))
+        self.assertEqual(cache.get(1), "A")  # promotes 1 to MRU; 2 becomes LRU
+        self.assertEqual(cache.put(4, "D"), 2)  # evicts 2
+        self.assertIsNone(cache.get(2))
+        self.assertEqual([k for k, _ in cache.order()], [4, 1, 3])
+        self.assertTrue(cache.invalidate(1))
+        self.assertEqual([k for k, _ in cache.order()], [4, 3])
+
+    def test_differential_against_python_dict_all_tables(self) -> None:
         rng = random.Random(2026)
         tables = [
             ChainingHashTable[int, int](initial_capacity=7, move_to_front=True),
@@ -93,25 +134,28 @@ class TestOpenAddressingHashTable(unittest.TestCase):
             OpenAddressingHashTable[int, int](
                 initial_capacity=11, strategy=ProbingStrategy.DOUBLE_HASHING
             ),
+            RobinHoodHashTable[int, int](initial_capacity=11),
+            CuckooHashTable[int, int](initial_capacity=11),
         ]
         for table in tables:
-            reference: dict[int, int] = {}
-            for step in range(400):
-                key = rng.randint(0, 120)
-                op = rng.choice(["put", "put", "get", "delete"])
-                if op == "put":
-                    val = step * 10 + rng.randint(0, 9)
-                    expected_new = key not in reference
-                    reference[key] = val
-                    self.assertEqual(table.put(key, val), expected_new)
-                elif op == "get":
-                    self.assertEqual(table.get(key), reference.get(key))
-                else:
-                    expected_del = key in reference
-                    reference.pop(key, None)
-                    self.assertEqual(table.delete(key), expected_del)
-                self.assertEqual(len(table), len(reference))
-            self.assertEqual(dict(table), reference)
+            with self.subTest(table=type(table).__name__):
+                reference: dict[int, int] = {}
+                for step in range(450):
+                    key = rng.randint(0, 120)
+                    op = rng.choice(["put", "put", "get", "delete"])
+                    if op == "put":
+                        val = step * 10 + rng.randint(0, 9)
+                        expected_new = key not in reference
+                        reference[key] = val
+                        self.assertEqual(table.put(key, val), expected_new)
+                    elif op == "get":
+                        self.assertEqual(table.get(key), reference.get(key))
+                    else:
+                        expected_del = key in reference
+                        reference.pop(key, None)
+                        self.assertEqual(table.delete(key), expected_del)
+                    self.assertEqual(len(table), len(reference))
+                self.assertEqual(dict(table), reference)
 
 
 class TestDomainSystemsAndBenchmark(unittest.TestCase):
@@ -135,10 +179,11 @@ class TestDomainSystemsAndBenchmark(unittest.TestCase):
 
     def test_benchmark_runs_cleanly(self) -> None:
         rows = run_collision_benchmark(sample_size=150, seed=7)
-        self.assertEqual(len(rows), 8)
+        self.assertEqual(len(rows), 18)
         report = format_benchmark_report(rows)
-        self.assertIn("Double Hashing", report)
-        self.assertIn("Adversarial Stride", report)
+        self.assertIn("Robin Hood", report)
+        self.assertIn("Cuckoo Hashing", report)
+        self.assertIn("Clustered Burst", report)
 
 
 if __name__ == "__main__":

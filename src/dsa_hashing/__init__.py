@@ -1,5 +1,6 @@
 """Advanced DSA Hash Table implementations and domain lookup systems."""
 
+from .advanced_hashing import CuckooHashTable, RobinHoodHashTable
 from .base import (
     Customer,
     HashMetrics,
@@ -14,19 +15,23 @@ from .base import (
 )
 from .benchmark import BenchmarkRow, format_benchmark_report, run_collision_benchmark
 from .chaining import ChainingHashTable, CustomerLookupSystem
+from .lru_cache import LRUCache
 from .open_addressing import InventoryLookupSystem, OpenAddressingHashTable
 
 __all__ = [
     "BenchmarkRow",
     "ChainingHashTable",
+    "CuckooHashTable",
     "Customer",
     "CustomerLookupSystem",
     "HashMetrics",
     "HashTableBase",
     "InventoryLookupSystem",
+    "LRUCache",
     "OpenAddressingHashTable",
     "ProbingStrategy",
     "Product",
+    "RobinHoodHashTable",
     "compute_raw_hash",
     "format_benchmark_report",
     "is_prime",

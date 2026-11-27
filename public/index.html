@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>24k-5033 DSA — Interactive Hash Table Lab</title>
+  <title>24k-5033 DSA — Advanced Hash Table &amp; Cache Studio</title>
   <style>
     :root {
-      --bg: #0b1020;
-      --panel: #121933;
-      --panel-alt: #182244;
-      --border: #283566;
+      --bg: #080d1a;
+      --panel: #10172d;
+      --panel-alt: #162040;
+      --border: #273463;
       --text: #eef2ff;
       --muted: #9aa7d1;
       --accent: #6366f1;
@@ -28,94 +28,111 @@
       color: var(--text);
       min-height: 100vh;
     }
-    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 56px; }
+    .container { max-width: 1220px; margin: 0 auto; padding: 26px 18px 56px; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 18px;
+      gap: 16px; margin-bottom: 22px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
     }
-    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
-    .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 0.94rem; }
+    h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
+    .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 0.92rem; }
     .badge {
-      font-family: var(--mono); font-size: 0.78rem; padding: 6px 10px;
+      font-family: var(--mono); font-size: 0.78rem; padding: 6px 12px;
       border-radius: 999px; background: rgba(34, 211, 238, 0.12);
       border: 1px solid rgba(34, 211, 238, 0.35); color: var(--accent-2);
     }
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-    .tab-btn {
+    .tabs, .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .tab-btn, .pill-btn {
       background: var(--panel); color: var(--muted); border: 1px solid var(--border);
-      padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+      padding: 9px 15px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.88rem;
       transition: all 0.15s ease;
     }
-    .tab-btn:hover { border-color: var(--accent); color: var(--text); }
-    .tab-btn.active {
+    .pill-btn { padding: 6px 12px; font-size: 0.8rem; border-radius: 999px; }
+    .tab-btn:hover, .pill-btn:hover { border-color: var(--accent); color: var(--text); }
+    .tab-btn.active, .pill-btn.active {
       background: linear-gradient(135deg, var(--accent), #4f46e5);
       color: #fff; border-color: transparent;
     }
     .panel {
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; padding: 20px; display: none;
+      border-radius: 14px; padding: 18px; display: none;
     }
     .panel.active { display: block; }
-    .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
-    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel-alt); border: 1px solid var(--border);
-      border-radius: 12px; padding: 16px;
+      border-radius: 12px; padding: 15px;
     }
-    .card h3 { margin: 0 0 12px; font-size: 1rem; color: var(--accent-2); }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    .card + .card { margin-top: 14px; }
+    .card h3 { margin: 0 0 12px; font-size: 0.98rem; color: var(--accent-2); }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; }
     input, select {
       width: 100%; padding: 8px 10px; border-radius: 8px;
-      border: 1px solid var(--border); background: #0d1329; color: var(--text);
-      font-size: 0.88rem;
+      border: 1px solid var(--border); background: #0c1226; color: var(--text);
+      font-size: 0.86rem;
     }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .btn {
       margin-top: 12px; padding: 9px 14px; border-radius: 8px; border: none;
       background: var(--accent); color: #fff; font-weight: 600; cursor: pointer;
-      font-size: 0.86rem; width: 100%;
+      font-size: 0.84rem; width: 100%;
     }
     .btn.secondary { background: #263466; }
     .btn.danger { background: #991b1b; }
     .btn:hover { filter: brightness(1.1); }
     .stats-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-      gap: 10px; margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 9px; margin-bottom: 14px;
     }
     .stat {
-      background: #0d1329; border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px 12px;
+      background: #0c1226; border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 11px;
     }
-    .stat .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
-    .stat .v { font-family: var(--mono); font-size: 1.12rem; font-weight: 700; margin-top: 4px; }
-    .bucket-list, .slot-list { display: flex; flex-direction: column; gap: 8px; }
+    .stat .k { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-family: var(--mono); font-size: 1.08rem; font-weight: 700; margin-top: 4px; }
+    .bucket-list, .slot-list { display: flex; flex-direction: column; gap: 7px; }
     .bucket-row, .slot-row {
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
-      background: #0d1329; border: 1px solid var(--border); border-radius: 8px;
-      font-family: var(--mono); font-size: 0.82rem; flex-wrap: wrap;
+      display: flex; align-items: center; gap: 9px; padding: 7px 10px;
+      background: #0c1226; border: 1px solid var(--border); border-radius: 8px;
+      font-family: var(--mono); font-size: 0.8rem; flex-wrap: wrap;
+    }
+    .slot-row.probed {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35), inset 0 0 14px rgba(34, 211, 238, 0.08);
     }
     .idx {
-      min-width: 34px; text-align: center; padding: 3px 6px;
+      min-width: 36px; text-align: center; padding: 3px 6px;
       border-radius: 6px; background: #1e2952; color: var(--accent-2); font-weight: 700;
     }
     .chip {
       padding: 4px 9px; border-radius: 6px; background: rgba(99, 102, 241, 0.18);
       border: 1px solid rgba(99, 102, 241, 0.45);
     }
+    .chip.lru {
+      background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.45); color: var(--good);
+    }
+    .chip.probe-step {
+      background: rgba(34, 211, 238, 0.18); border-color: rgba(34, 211, 238, 0.6); color: var(--accent-2);
+      font-size: 0.72rem;
+    }
+    .chip.psl {
+      background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.45); color: #c4b5fd;
+      font-size: 0.72rem;
+    }
     .chip.tombstone {
       background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.5); color: var(--warn);
     }
     .chip.empty { color: var(--muted); background: transparent; border-color: transparent; }
     .events {
-      margin-top: 12px; font-family: var(--mono); font-size: 0.8rem;
-      color: var(--good); background: #0d1329; border: 1px solid var(--border);
-      border-radius: 8px; padding: 10px; min-height: 40px;
+      margin-top: 12px; font-family: var(--mono); font-size: 0.78rem;
+      color: var(--good); background: #0c1226; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; min-height: 40px; word-break: break-word;
     }
-    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.82rem; }
-    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.78rem; }
+    th, td { padding: 8px 7px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
     th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
     th { color: var(--accent-2); font-weight: 600; }
-    .bar-wrap { background: #0d1329; border-radius: 6px; height: 10px; overflow: hidden; margin-top: 4px; }
+    .bar-wrap { background: #0c1226; border-radius: 6px; height: 8px; overflow: hidden; margin-top: 4px; min-width: 90px; }
     .bar { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
   </style>
 </head>
@@ -123,23 +140,23 @@
   <div class="container">
     <header>
       <div>
-        <h1>24k-5033 DSA — Hash Table &amp; Collision Studio</h1>
-        <p class="subtitle">Interactive Python-backed visualizer for Separate Chaining, Open Addressing (Tombstones), and Collision Benchmarks</p>
+        <h1>24k-5033 DSA — Advanced Hash Table &amp; Cache Studio</h1>
+        <p class="subtitle">Separate Chaining + O(1) LRU Cache, Robin Hood &amp; Cuckoo Hashing with Probe Tracing, and 6-Algorithm Benchmarks</p>
       </div>
       <span class="badge" id="api-status">Checking Python API...</span>
     </header>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="ex1">Exercise 1: Customer Lookup (Chaining)</button>
-      <button class="tab-btn" data-tab="ex2">Exercise 2: Inventory Lookup (Open Addressing)</button>
-      <button class="tab-btn" data-tab="ex3">Exercise 3: Collision Benchmark</button>
+      <button class="tab-btn active" data-tab="ex1">Exercise 1: Customer Lookup + O(1) LRU Cache</button>
+      <button class="tab-btn" data-tab="ex2">Exercise 2: Inventory + Probe Path Tracer</button>
+      <button class="tab-btn" data-tab="ex3">Exercise 3: 6-Algorithm Benchmark Lab</button>
     </div>
 
     <!-- Exercise 1 -->
     <section class="panel active" id="tab-ex1">
       <div class="grid">
         <div class="card">
-          <h3>Customer Controls</h3>
+          <h3>Customer &amp; LRU Controls</h3>
           <div class="row">
             <div><label>Customer ID</label><input id="c-id" type="number" value="49" /></div>
             <div><label>Name</label><input id="c-name" type="text" value="Nadia Shah" /></div>
@@ -156,16 +173,23 @@
             <div><label>Purchase ($)</label><input id="c-amount" type="number" value="1600" /></div>
           </div>
           <div class="row">
-            <button class="btn secondary" id="c-search">Search ID</button>
+            <button class="btn secondary" id="c-search">Search (LRU + Bucket)</button>
             <button class="btn" id="c-purchase">Add Purchase</button>
           </div>
           <button class="btn danger" id="c-delete">Delete Target ID</button>
           <div class="events" id="c-events">Ready.</div>
         </div>
-        <div class="card">
-          <h3>Bucket Chains &amp; Live Metrics</h3>
-          <div class="stats-grid" id="c-stats"></div>
-          <div class="bucket-list" id="c-buckets"></div>
+        <div>
+          <div class="card">
+            <h3>Hot-Customer O(1) LRU Cache (MRU &rarr; LRU)</h3>
+            <div class="stats-grid" id="lru-stats"></div>
+            <div class="bucket-row" id="lru-order"><span class="chip empty">Cache empty</span></div>
+          </div>
+          <div class="card">
+            <h3>Separate Chaining Buckets &amp; Telemetry</h3>
+            <div class="stats-grid" id="c-stats"></div>
+            <div class="bucket-list" id="c-buckets"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -174,11 +198,13 @@
     <section class="panel" id="tab-ex2">
       <div class="grid">
         <div class="card">
-          <h3>Inventory &amp; Probing Strategy</h3>
-          <label>Probing Strategy</label>
+          <h3>Collision Resolution Strategy</h3>
+          <label>Algorithm</label>
           <select id="p-strategy">
             <option value="double_hashing">Double Hashing (Prime + Secondary Prime)</option>
-            <option value="linear">Linear Probing</option>
+            <option value="robin_hood">Robin Hood Hashing (Backward-Shift, Zero Tombstones)</option>
+            <option value="cuckoo">Cuckoo Hashing (O(1) Worst-Case, Twin Tables)</option>
+            <option value="linear">Linear Probing (Tombstone Deletion)</option>
             <option value="quadratic">Quadratic Probing (Triangular 2^p)</option>
           </select>
           <div class="row">
@@ -193,18 +219,18 @@
           </div>
           <hr style="border:0;border-top:1px solid var(--border);margin:14px 0" />
           <div class="row">
-            <div><label>Target SKU</label><input id="p-target" type="number" value="25" /></div>
+            <div><label>Target SKU</label><input id="p-target" type="number" value="35" /></div>
             <div><label>Stock Delta</label><input id="p-delta" type="number" value="-3" /></div>
           </div>
           <div class="row">
-            <button class="btn secondary" id="p-search">Lookup SKU</button>
+            <button class="btn secondary" id="p-search">Trace Lookup</button>
             <button class="btn" id="p-adjust">Adjust Stock</button>
           </div>
-          <button class="btn danger" id="p-delete">Discontinue (Tombstone)</button>
+          <button class="btn danger" id="p-delete">Discontinue / Delete SKU</button>
           <div class="events" id="p-events">Ready.</div>
         </div>
         <div class="card">
-          <h3>Slot Array &amp; Clustering Telemetry</h3>
+          <h3>Slot Array, PSL Badges &amp; Live Probe Path</h3>
           <div class="stats-grid" id="p-stats"></div>
           <div class="slot-list" id="p-slots"></div>
         </div>
@@ -214,21 +240,29 @@
     <!-- Exercise 3 -->
     <section class="panel" id="tab-ex3">
       <div class="card" style="margin-bottom:16px">
-        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
-          <div style="min-width:160px"><label>Sample Size (50–2500)</label><input id="b-size" type="number" value="1000" min="50" max="2500" /></div>
-          <div style="min-width:140px"><label>Random Seed</label><input id="b-seed" type="number" value="42" /></div>
-          <div style="min-width:180px"><button class="btn" id="b-run">Run Live Benchmark</button></div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
+            <div style="min-width:150px"><label>Sample Size (50–2500)</label><input id="b-size" type="number" value="1000" min="50" max="2500" /></div>
+            <div style="min-width:120px"><label>Random Seed</label><input id="b-seed" type="number" value="42" /></div>
+            <div style="min-width:170px"><button class="btn" id="b-run">Run 6-Algo Benchmark</button></div>
+          </div>
+          <div class="pill-row" style="margin:0" id="b-filters">
+            <button class="pill-btn active" data-wl="ALL">All Workloads</button>
+            <button class="pill-btn" data-wl="Uniform Random">Uniform Random</button>
+            <button class="pill-btn" data-wl="Adversarial Stride">Adversarial Stride</button>
+            <button class="pill-btn" data-wl="Clustered Burst">Clustered Burst</button>
+          </div>
         </div>
       </div>
       <div class="card">
-        <h3>Uniform Random vs Adversarial Stride Benchmark</h3>
+        <h3>6-Strategy Comparison (Average Probes &amp; Worst-Case Max Probe Tail Latency)</h3>
         <div style="overflow-x:auto">
           <table>
             <thead>
               <tr>
                 <th>Workload</th><th>Strategy</th><th>Cap</th><th>LF</th>
-                <th>Collisions</th><th>Avg Ins</th><th>Avg Hit</th><th>Avg Miss</th>
-                <th>Rehashes</th><th>Time (ms)</th>
+                <th>Coll</th><th>Ins</th><th>Hit</th><th>Miss</th>
+                <th>Max</th><th>Reh</th><th>ms</th>
               </tr>
             </thead>
             <tbody id="b-rows"></tbody>
@@ -248,6 +282,7 @@
       { customer_id: 42, name: "Hoor Munir", email: "hoormunirkhan02@gmail.com", tier: "Gold", total_spent: 2200 },
     ];
     let customers = structuredClone(defaultCustomers);
+    let cacheHistory = [21, 14, 28, 42];
 
     const defaultProducts = [
       { sku: 15, name: "USB-C Hub", category: "Accessories", stock: 25, unit_price: 29.99 },
@@ -258,7 +293,9 @@
       { sku: 65, name: "Webcam 4K", category: "Peripherals", stock: 12, unit_price: 110.0 },
     ];
     let products = structuredClone(defaultProducts);
-    let lastEx2Action = { discontinue_sku: 25 };
+    let lastEx2Action = { discontinue_sku: 25, lookup_sku: 35 };
+    let allBenchmarkRows = [];
+    let activeWorkloadFilter = "ALL";
 
     async function apiPost(url, body) {
       const res = await fetch(url, {
@@ -279,7 +316,23 @@
 
     async function refreshEx1(extra = {}) {
       try {
-        const data = await apiPost("/api/exercise1", { customers, move_to_front: true, ...extra });
+        const data = await apiPost("/api/exercise1", {
+          customers,
+          cache_history: cacheHistory,
+          move_to_front: true,
+          ...extra,
+        });
+        renderStats("lru-stats", [
+          ["Cache Size", `${data.cache_stats.size}/${data.cache_stats.capacity}`],
+          ["Hits", data.cache_stats.hits],
+          ["Misses", data.cache_stats.misses],
+          ["Evictions", data.cache_stats.evictions],
+          ["Hit Rate", `${Math.round(data.cache_stats.hit_rate * 100)}%`],
+        ]);
+        document.getElementById("lru-order").innerHTML = data.cache_order.length
+          ? data.cache_order.map((item, idx) => `<span class="chip lru">${idx === 0 ? "MRU" : idx === data.cache_order.length - 1 ? "LRU" : `#${idx + 1}`}: #${item.key} ${item.value.name}</span>`).join("")
+          : `<span class="chip empty">Cache empty</span>`;
+
         renderStats("c-stats", [
           ["Size", data.bucket_stats.size],
           ["Capacity", data.bucket_stats.capacity],
@@ -308,19 +361,35 @@
       try {
         const strategy = document.getElementById("p-strategy").value;
         const data = await apiPost("/api/exercise2", { strategy, products, ...extra });
-        renderStats("p-stats", [
+        const probeOrder = new Map((data.probe_path || []).map((idx, step) => [idx, step + 1]));
+        const statsPairs = [
           ["Size", data.cluster_stats.size],
           ["Capacity", data.cluster_stats.capacity],
-          ["Tombstones", data.cluster_stats.tombstones],
           ["Load Factor", data.cluster_stats.load_factor],
-          ["Max Cluster", data.cluster_stats.max_cluster_length],
           ["Collisions", data.metrics.collisions],
-        ]);
+        ];
+        if (strategy === "robin_hood") {
+          statsPairs.push(["Max PSL", data.cluster_stats.max_psl ?? 0], ["PSL Var", data.cluster_stats.psl_variance ?? 0]);
+        } else {
+          statsPairs.push(["Tombstones", data.cluster_stats.tombstones ?? 0], ["Max Cluster", data.cluster_stats.max_cluster_length ?? 0]);
+        }
+        renderStats("p-stats", statsPairs);
+
         document.getElementById("p-slots").innerHTML = data.slots
           .map((s) => {
-            if (s.state === "empty") return `<div class="slot-row"><span class="idx">${s.index}</span><span class="chip empty">None</span></div>`;
-            if (s.state === "tombstone") return `<div class="slot-row"><span class="idx">${s.index}</span><span class="chip tombstone">&lt;TOMBSTONE&gt;</span></div>`;
-            return `<div class="slot-row"><span class="idx">${s.index}</span><span class="chip">SKU ${s.key}: ${s.entry.name} (qty ${s.entry.stock})</span></div>`;
+            const step = probeOrder.get(s.index);
+            const probedClass = step ? " probed" : "";
+            const stepChip = step ? `<span class="chip probe-step">Probe #${step}</span>` : "";
+            const tblBadge = s.table ? `<span class="chip psl">T${s.table}</span>` : "";
+            const pslBadge = s.psl !== undefined && s.psl !== null ? `<span class="chip psl">psl=${s.psl}</span>` : "";
+
+            if (s.state === "empty") {
+              return `<div class="slot-row${probedClass}"><span class="idx">${s.index}</span>${tblBadge}<span class="chip empty">None</span>${stepChip}</div>`;
+            }
+            if (s.state === "tombstone") {
+              return `<div class="slot-row${probedClass}"><span class="idx">${s.index}</span><span class="chip tombstone">&lt;TOMBSTONE&gt;</span>${stepChip}</div>`;
+            }
+            return `<div class="slot-row${probedClass}"><span class="idx">${s.index}</span>${tblBadge}<span class="chip">SKU ${s.key}: ${s.entry.name} (qty ${s.entry.stock})</span>${pslBadge}${stepChip}</div>`;
           })
           .join("");
         if (data.events.length) {
@@ -331,12 +400,12 @@
       }
     }
 
-    async function refreshEx3() {
-      const sample_size = Number(document.getElementById("b-size").value || 1000);
-      const seed = Number(document.getElementById("b-seed").value || 42);
-      const data = await apiPost("/api/exercise3", { sample_size, seed });
-      const maxProbe = Math.max(...data.rows.map((r) => r.avg_insert_probes), 1);
-      document.getElementById("b-rows").innerHTML = data.rows
+    function renderBenchmarkRows() {
+      const visible = activeWorkloadFilter === "ALL"
+        ? allBenchmarkRows
+        : allBenchmarkRows.filter((r) => r.workload === activeWorkloadFilter);
+      const maxProbe = Math.max(...visible.map((r) => r.avg_insert_probes), 1);
+      document.getElementById("b-rows").innerHTML = visible
         .map((r) => {
           const pct = Math.min(100, Math.round((r.avg_insert_probes / maxProbe) * 100));
           return `<tr>
@@ -348,11 +417,20 @@
             <td>${r.avg_insert_probes.toFixed(3)}</td>
             <td>${r.avg_hit_probes.toFixed(3)}</td>
             <td>${r.avg_miss_probes.toFixed(3)}</td>
+            <td>${r.max_search_probes}</td>
             <td>${r.rehashes}</td>
             <td>${r.elapsed_ms.toFixed(2)}</td>
           </tr>`;
         })
         .join("");
+    }
+
+    async function refreshEx3() {
+      const sample_size = Number(document.getElementById("b-size").value || 1000);
+      const seed = Number(document.getElementById("b-seed").value || 42);
+      const data = await apiPost("/api/exercise3", { sample_size, seed });
+      allBenchmarkRows = data.rows;
+      renderBenchmarkRows();
     }
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -363,16 +441,34 @@
       });
     });
 
+    document.querySelectorAll("#b-filters .pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#b-filters .pill-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeWorkloadFilter = btn.dataset.wl;
+        renderBenchmarkRows();
+      });
+    });
+
     document.getElementById("c-add").onclick = () => {
       const customer_id = Number(document.getElementById("c-id").value);
       const name = document.getElementById("c-name").value.trim() || "Customer";
       const email = document.getElementById("c-email").value.trim();
       customers = customers.filter((c) => c.customer_id !== customer_id);
       customers.push({ customer_id, name, email, tier: "Standard", total_spent: 0 });
+      cacheHistory.push(customer_id);
       refreshEx1({ search_id: customer_id });
     };
-    document.getElementById("c-reset").onclick = () => { customers = structuredClone(defaultCustomers); refreshEx1(); };
-    document.getElementById("c-search").onclick = () => refreshEx1({ search_id: Number(document.getElementById("c-target").value) });
+    document.getElementById("c-reset").onclick = () => {
+      customers = structuredClone(defaultCustomers);
+      cacheHistory = [21, 14, 28, 42];
+      refreshEx1({ search_id: 28 });
+    };
+    document.getElementById("c-search").onclick = () => {
+      const sid = Number(document.getElementById("c-target").value);
+      cacheHistory.push(sid);
+      refreshEx1({ search_id: sid });
+    };
     document.getElementById("c-purchase").onclick = () => refreshEx1({
       purchase: { customer_id: Number(document.getElementById("c-target").value), amount: Number(document.getElementById("c-amount").value) }
     });
@@ -380,6 +476,7 @@
       const did = Number(document.getElementById("c-target").value);
       refreshEx1({ delete_id: did });
       customers = customers.filter((c) => c.customer_id !== did);
+      cacheHistory = cacheHistory.filter((id) => id !== did);
     };
 
     document.getElementById("p-strategy").onchange = () => refreshEx2();
@@ -394,7 +491,7 @@
     };
     document.getElementById("p-reset").onclick = () => {
       products = structuredClone(defaultProducts);
-      lastEx2Action = { discontinue_sku: 25 };
+      lastEx2Action = { discontinue_sku: 25, lookup_sku: 35 };
       refreshEx2();
     };
     document.getElementById("p-search").onclick = () => {
@@ -402,7 +499,10 @@
       refreshEx2();
     };
     document.getElementById("p-adjust").onclick = () => {
-      lastEx2Action = { adjust_stock: { sku: Number(document.getElementById("p-target").value), delta: Number(document.getElementById("p-delta").value) } };
+      lastEx2Action = {
+        adjust_stock: { sku: Number(document.getElementById("p-target").value), delta: Number(document.getElementById("p-delta").value) },
+        lookup_sku: Number(document.getElementById("p-target").value),
+      };
       refreshEx2();
     };
     document.getElementById("p-delete").onclick = () => {
@@ -415,7 +515,7 @@
       try {
         const res = await fetch("/api/health");
         const health = await res.json();
-        document.getElementById("api-status").textContent = health.status === "ok" ? "Python API Online" : "API Error";
+        document.getElementById("api-status").textContent = health.status === "ok" ? "Python API Online (v2)" : "API Error";
       } catch {
         document.getElementById("api-status").textContent = "API Offline";
       }

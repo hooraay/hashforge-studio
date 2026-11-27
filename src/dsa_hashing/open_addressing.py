@@ -175,6 +175,26 @@ class OpenAddressingHashTable(HashTableBase[K, V]):
                 return slot.value
         return default
 
+    def trace_get(self, key: K) -> tuple[Optional[V], list[int]]:
+        """Search for key and return (value_or_none, list_of_probed_slot_indices)."""
+        self.metrics.operations += 1
+        raw_hash = compute_raw_hash(key)
+        trace: list[int] = []
+
+        for step in range(self._capacity):
+            self.metrics.search_probes += 1
+            idx = self._probe_index(raw_hash, step, self._capacity)
+            trace.append(idx)
+            slot = self._slots[idx]
+
+            if slot is None:
+                return None, trace
+            if isinstance(slot, _TombstoneType):
+                continue
+            if slot.key == key:
+                return slot.value, trace
+        return None, trace
+
     def delete(self, key: K) -> bool:
         """Mark key as deleted using a tombstone sentinel. Return True if removed."""
         self.metrics.operations += 1

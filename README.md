@@ -1,39 +1,33 @@
-# Advanced Hash Tables & Lookup Systems (DSA 24k-5033)
+# Advanced Hash Tables, Caching & Collision Studio (DSA 24k-5033)
 
-Upgraded object-oriented, type-annotated Python implementation of the three DSA hash table exercises in `24k_5033_DSA.ipynb`, paired with an interactive Vercel-ready Web Studio & Python Serverless API.
+Full advanced-DSA Python implementation and interactive Vercel Web Studio covering Separate Chaining, an $O(1)$ Doubly-Linked-List LRU Cache, Open Addressing (Linear, Triangular Quadratic, Double Hashing), Robin Hood Hashing (Backward-Shift Deletion), and Cuckoo Hashing ($O(1)$ Worst-Case Lookup).
 
 ## Project Structure
 
 ```text
 24k-5033-dsa-hashing/
-├── 24k_5033_DSA.ipynb          # Executed notebook covering Exercises 1–3
-├── vercel.json                 # Vercel routing (/api/* -> Python serverless)
+├── 24k_5033_DSA.ipynb             # Executed notebook covering Exercises 1–3
+├── vercel.json                    # Vercel routing (/api/* -> Python serverless)
 ├── api/
-│   └── index.py                # Vercel Python Serverless API + local dev server
+│   └── index.py                   # Vercel Python Serverless API + local dev server
 ├── public/
-│   └── index.html              # Interactive Hash Table & Benchmark Studio UI
+│   └── index.html                 # Interactive Visualizer, Probe Tracer & Benchmark UI
 ├── src/dsa_hashing/
-│   ├── __init__.py             # Public exports
-│   ├── base.py                 # HashTableBase, HashMetrics, models, prime & hash helpers
-│   ├── chaining.py             # ChainingHashTable & CustomerLookupSystem (Exercise 1)
-│   ├── open_addressing.py      # OpenAddressingHashTable & InventoryLookupSystem (Exercise 2)
-│   └── benchmark.py            # Comparative workload benchmark & reporting (Exercise 3)
+│   ├── __init__.py                # Public exports
+│   ├── base.py                    # HashTableBase, HashMetrics, models, prime & hash helpers
+│   ├── chaining.py                # ChainingHashTable & CustomerLookupSystem (Exercise 1)
+│   ├── lru_cache.py               # O(1) LRU Cache (ChainingHashTable + Doubly Linked List)
+│   ├── open_addressing.py         # Linear, Quadratic, Double Hashing & InventoryLookupSystem
+│   ├── advanced_hashing.py        # RobinHoodHashTable & CuckooHashTable
+│   └── benchmark.py               # 6-Strategy, 3-Workload Benchmark & Tail-Latency Report
 └── tests/
-    ├── test_hash_tables.py     # Unit, tombstone-chain, and differential tests vs dict
-    └── test_api.py             # API handler and frontend smoke tests
+    ├── test_hash_tables.py        # Unit, PSL, Cuckoo, LRU, and dict differential tests
+    └── test_api.py                # API handler and frontend smoke tests
 ```
 
 ## Running Tests & Local Web App
 
 ```bash
-# Run all unit & API tests
 python -m unittest discover -s tests -v
-
-# Start local interactive web app on http://127.0.0.1:8000
 python api/index.py 8000
 ```
-
-## Deploying to Vercel
-
-1. Push this repository to GitHub.
-2. Import the repository on [vercel.com](https://vercel.com) (no build command needed; Vercel serves `public/` and Python serverless routes under `api/index.py`).
