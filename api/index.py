@@ -301,7 +301,7 @@ def dispatch_api(method: str, path: str, body_bytes: bytes = b"") -> tuple[int, 
     """Pure request router used by both Vercel handler and unit tests."""
     clean_path = urlparse(path).path.rstrip("/")
     if method == "GET" and clean_path == "/api/health":
-        return HTTPStatus.OK, {"status": "ok", "service": "dsa-hashing-api-v2"}
+        return HTTPStatus.OK, {"status": "ok", "service": "hashforge-studio-api"}
 
     if method != "POST":
         return HTTPStatus.METHOD_NOT_ALLOWED, {"error": f"Unsupported method {method} for {clean_path}"}

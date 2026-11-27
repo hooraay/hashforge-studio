@@ -1,4 +1,4 @@
-# Advanced Hash Tables, Caching & Collision Studio (DSA 24k-5033)
+# HashForge Studio — Advanced Hash Tables, Caching & Collision Lab
 
 Full advanced-DSA Python implementation and interactive Vercel Web Studio covering Separate Chaining, an $O(1)$ Doubly-Linked-List LRU Cache, Open Addressing (Linear, Triangular Quadratic, Double Hashing), Robin Hood Hashing (Backward-Shift Deletion), and Cuckoo Hashing ($O(1)$ Worst-Case Lookup).
 
