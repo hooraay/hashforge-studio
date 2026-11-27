@@ -120,6 +120,36 @@ class TestOpenAddressingAndAdvanced(unittest.TestCase):
         self.assertEqual([k for k, _ in cache.order()], [4, 1, 3])
         self.assertTrue(cache.invalidate(1))
         self.assertEqual([k for k, _ in cache.order()], [4, 3])
+        # Verify None values do not break order() or get()
+        cache.put(99, None)  # type: ignore[arg-type]
+        self.assertIn((99, None), cache.order())
+
+    def test_none_values_string_keys_and_cuckoo_fixed_overflow(self) -> None:
+        tables = [
+            ChainingHashTable[object, object](initial_capacity=7),
+            OpenAddressingHashTable[object, object](initial_capacity=11, strategy=ProbingStrategy.LINEAR),
+            OpenAddressingHashTable[object, object](initial_capacity=16, strategy=ProbingStrategy.QUADRATIC),
+            OpenAddressingHashTable[object, object](initial_capacity=11, strategy=ProbingStrategy.DOUBLE_HASHING),
+            RobinHoodHashTable[object, object](initial_capacity=11),
+            CuckooHashTable[object, object](initial_capacity=11),
+        ]
+        for table in tables:
+            with self.subTest(table=type(table).__name__):
+                table.put("alpha", None)
+                table.put(-42, "neg")
+                table.put(0, "zero")
+                self.assertIn("alpha", table)
+                self.assertIn(-42, table)
+                self.assertIn(0, table)
+                self.assertNotIn("missing", table)
+                self.assertIsNone(table.get("alpha", "fallback"))
+                self.assertEqual(table.get(-42), "neg")
+                self.assertEqual(table.get(0), "zero")
+
+        fixed_ck: CuckooHashTable[int, int] = CuckooHashTable(initial_capacity=5, auto_resize=False)
+        with self.assertRaises(OverflowError):
+            for i in range(50):
+                fixed_ck.put(i, i)
 
     def test_differential_against_python_dict_all_tables(self) -> None:
         rng = random.Random(2026)

@@ -109,6 +109,35 @@ class TestVercelApi(unittest.TestCase):
         method_status, _ = dispatch_api("GET", "/api/exercise1")
         self.assertEqual(method_status, 405)
 
+        nan_status, _ = dispatch_api(
+            "POST",
+            "/api/exercise1",
+            b'{"customers":[{"customer_id":1,"name":"X"}],"purchase":{"customer_id":1,"amount":NaN}}',
+        )
+        self.assertEqual(nan_status, 400)
+
+    def test_exercise2_discontinued_skus_list_persistence(self) -> None:
+        products = [
+            {"sku": 15, "name": "Hub", "stock": 5, "unit_price": 10.0},
+            {"sku": 25, "name": "SSD", "stock": 8, "unit_price": 80.0},
+            {"sku": 35, "name": "Keyboard", "stock": 10, "unit_price": 74.0},
+        ]
+        status, body = dispatch_api(
+            "POST",
+            "/api/exercise2",
+            json.dumps(
+                {
+                    "strategy": "linear",
+                    "products": products,
+                    "discontinued_skus": [15, 25],
+                    "lookup_sku": 35,
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["cluster_stats"]["tombstones"], 2.0)
+        self.assertEqual(body["lookup_result"]["sku"], 35)
+
     def test_public_frontend_exists(self) -> None:
         index_html = PUBLIC_DIR / "index.html"
         self.assertTrue(index_html.is_file())

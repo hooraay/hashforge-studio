@@ -103,8 +103,7 @@ class LRUCache(Generic[K, V]):
         items: list[tuple[K, V]] = []
         curr = self._head.next
         while curr is not None and curr is not self._tail:
-            assert curr.key is not None and curr.value is not None
-            items.append((curr.key, curr.value))
+            items.append((curr.key, curr.value))  # type: ignore[arg-type]
             curr = curr.next
         return items
 

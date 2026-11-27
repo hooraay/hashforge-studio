@@ -270,12 +270,15 @@ class CuckooHashTable(HashTableBase[K, V]):
             self.metrics.collisions += 1
             cur, self._table2[idx2] = self._table2[idx2], cur  # type: ignore[assignment]
 
-        # Cycle detected -> rehash with new salt and larger capacity, then finish insert.
+        # Cycle detected -> rehash with new salt and larger capacity (if auto_resize).
+        if not self._auto_resize:
+            raise OverflowError("CuckooHashTable cycle/capacity limit reached with auto_resize=False")
         self._rehash(next_prime(self._table_cap * 2), advance_salt=True)
-        self._size -= 0  # explicit: displaced item cur was not counted in _size yet
         return self._insert_without_count(cur)
 
-    def _insert_without_count(self, entry: _CuckooEntry[K, V]) -> bool:
+    def _insert_without_count(self, entry: _CuckooEntry[K, V], depth: int = 0) -> bool:
+        if depth > 6:
+            raise OverflowError("CuckooHashTable exceeded maximum rehash depth")
         cur = entry
         for _ in range(max(16, self._table_cap)):
             idx1 = self._h1(cur.key)
@@ -290,8 +293,10 @@ class CuckooHashTable(HashTableBase[K, V]):
                 self._size += 1
                 return True
             cur, self._table2[idx2] = self._table2[idx2], cur  # type: ignore[assignment]
+        if not self._auto_resize:
+            raise OverflowError("CuckooHashTable is Full")
         self._rehash(next_prime(self._table_cap * 2), advance_salt=True)
-        return self._insert_without_count(cur)
+        return self._insert_without_count(cur, depth + 1)
 
     def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
         """O(1) worst-case lookup checking at most two deterministic slots."""

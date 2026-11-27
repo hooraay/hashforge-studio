@@ -293,7 +293,8 @@
       { sku: 65, name: "Webcam 4K", category: "Peripherals", stock: 12, unit_price: 110.0 },
     ];
     let products = structuredClone(defaultProducts);
-    let lastEx2Action = { discontinue_sku: 25, lookup_sku: 35 };
+    let discontinuedSkus = [25];
+    let lastEx2Action = { lookup_sku: 35 };
     let allBenchmarkRows = [];
     let activeWorkloadFilter = "ALL";
 
@@ -352,6 +353,8 @@
         if (data.events.length) {
           document.getElementById("c-events").textContent = data.events.join(" | ");
         }
+        // Sync updated customer records (tier & total_spent) from server buckets.
+        customers = data.buckets.flat().map((n) => n.value);
       } catch (err) {
         document.getElementById("c-events").textContent = "Error: " + err.message;
       }
@@ -360,7 +363,12 @@
     async function refreshEx2(extra = lastEx2Action) {
       try {
         const strategy = document.getElementById("p-strategy").value;
-        const data = await apiPost("/api/exercise2", { strategy, products, ...extra });
+        const data = await apiPost("/api/exercise2", {
+          strategy,
+          products,
+          discontinued_skus: discontinuedSkus,
+          ...extra,
+        });
         const probeOrder = new Map((data.probe_path || []).map((idx, step) => [idx, step + 1]));
         const statsPairs = [
           ["Size", data.cluster_stats.size],
@@ -394,6 +402,13 @@
           .join("");
         if (data.events.length) {
           document.getElementById("p-events").textContent = data.events.join(" | ");
+        }
+        // Keep adjusted product stocks persisted across subsequent operations.
+        for (const s of data.slots) {
+          if (s.state === "occupied" && s.entry) {
+            const existing = products.find((p) => p.sku === s.entry.sku);
+            if (existing) existing.stock = s.entry.stock;
+          }
         }
       } catch (err) {
         document.getElementById("p-events").textContent = "Error: " + err.message;
@@ -486,12 +501,14 @@
       const name = document.getElementById("p-name").value.trim() || "Item";
       products = products.filter((p) => p.sku !== sku);
       products.push({ sku, name, category: "General", stock, unit_price: 49.0 });
+      discontinuedSkus = discontinuedSkus.filter((s) => s !== sku);
       lastEx2Action = { lookup_sku: sku };
       refreshEx2();
     };
     document.getElementById("p-reset").onclick = () => {
       products = structuredClone(defaultProducts);
-      lastEx2Action = { discontinue_sku: 25, lookup_sku: 35 };
+      discontinuedSkus = [25];
+      lastEx2Action = { lookup_sku: 35 };
       refreshEx2();
     };
     document.getElementById("p-search").onclick = () => {
@@ -499,14 +516,19 @@
       refreshEx2();
     };
     document.getElementById("p-adjust").onclick = () => {
+      const sku = Number(document.getElementById("p-target").value);
       lastEx2Action = {
-        adjust_stock: { sku: Number(document.getElementById("p-target").value), delta: Number(document.getElementById("p-delta").value) },
-        lookup_sku: Number(document.getElementById("p-target").value),
+        adjust_stock: { sku, delta: Number(document.getElementById("p-delta").value) },
+        lookup_sku: sku,
       };
       refreshEx2();
     };
     document.getElementById("p-delete").onclick = () => {
-      lastEx2Action = { discontinue_sku: Number(document.getElementById("p-target").value) };
+      const targetSku = Number(document.getElementById("p-target").value);
+      if (!discontinuedSkus.includes(targetSku)) {
+        discontinuedSkus.push(targetSku);
+      }
+      lastEx2Action = {};
       refreshEx2();
     };
     document.getElementById("b-run").onclick = refreshEx3;

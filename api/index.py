@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import mimetypes
 import sys
 from dataclasses import asdict
@@ -63,6 +64,8 @@ def _handle_exercise1(payload: dict[str, Any]) -> dict[str, Any]:
     if isinstance(purchase, dict) and purchase.get("customer_id") is not None:
         cid = int(purchase["customer_id"])
         amt = float(purchase["amount"])
+        if not math.isfinite(amt):
+            raise ValueError("Purchase amount must be a finite number")
         updated = cms.record_purchase(cid, amt)
         lru.put(cid, updated)
         events.append(f"Purchase ${amt:.2f} for #{cid} -> tier {updated.tier} (cached MRU)")
@@ -123,13 +126,18 @@ def _handle_exercise2(payload: dict[str, Any]) -> dict[str, Any]:
     probe_path: list[int] = []
     lookup_result = None
 
+    discontinue_list: list[int] = [int(s) for s in payload.get("discontinued_skus", [])]
+    if payload.get("discontinue_sku") is not None:
+        dsku_single = int(payload["discontinue_sku"])
+        if dsku_single not in discontinue_list:
+            discontinue_list.append(dsku_single)
+
     if mode == "robin_hood":
         rh: RobinHoodHashTable[int, Product] = RobinHoodHashTable(initial_capacity=capacity)
         for item in products:
             rh.put(item.sku, item)
 
-        if payload.get("discontinue_sku") is not None:
-            dsku = int(payload["discontinue_sku"])
+        for dsku in discontinue_list:
             removed = rh.delete(dsku)
             events.append(
                 f"Backward-Shift Delete SKU #{dsku}: {'REMOVED (0 tombstones)' if removed else 'NOT FOUND'}"
@@ -180,8 +188,7 @@ def _handle_exercise2(payload: dict[str, Any]) -> dict[str, Any]:
         for item in products:
             ck.put(item.sku, item)
 
-        if payload.get("discontinue_sku") is not None:
-            dsku = int(payload["discontinue_sku"])
+        for dsku in discontinue_list:
             removed = ck.delete(dsku)
             events.append(f"Cuckoo Delete SKU #{dsku}: {'REMOVED' if removed else 'NOT FOUND'}")
 
@@ -247,8 +254,7 @@ def _handle_exercise2(payload: dict[str, Any]) -> dict[str, Any]:
     for item in products:
         inv.add_or_update_product(item)
 
-    if payload.get("discontinue_sku") is not None:
-        dsku = int(payload["discontinue_sku"])
+    for dsku in discontinue_list:
         removed = inv.discontinue_product(dsku)
         events.append(f"Discontinue SKU #{dsku}: {'TOMBSTONED' if removed else 'NOT FOUND'}")
 
@@ -327,7 +333,7 @@ class handler(BaseHTTPRequestHandler):
     """Vercel-compatible Python HTTP request handler."""
 
     def _send_json(self, status: int, data: dict[str, Any]) -> None:
-        encoded = json.dumps(data).encode("utf-8")
+        encoded = json.dumps(data, allow_nan=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(encoded)))

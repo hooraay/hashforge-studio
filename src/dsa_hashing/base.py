@@ -117,6 +117,9 @@ def compute_raw_hash(key: object) -> int:
     return abs(hash(key))
 
 
+_MISSING = object()
+
+
 class HashTableBase(ABC, Generic[K, V]):
     """Abstract base class defining the common hash table interface."""
 
@@ -147,7 +150,7 @@ class HashTableBase(ABC, Generic[K, V]):
         return self._size
 
     def __contains__(self, key: object) -> bool:
-        return self.get(key) is not None  # type: ignore[arg-type]
+        return self.get(key, _MISSING) is not _MISSING  # type: ignore[arg-type]
 
     @abstractmethod
     def put(self, key: K, value: V) -> bool:
